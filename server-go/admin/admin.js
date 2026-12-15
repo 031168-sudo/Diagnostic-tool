@@ -60,6 +60,18 @@ async function request(accountId, signal) {
   if (!response.ok) throw new Error(response.status === 403 ? 'Неверный ADMIN_TOKEN или доступ отключён.' : data.error || 'Не удалось загрузить отчёт');
   return data;
 }
+async function loadLLMKey() {
+  try {
+    const response = await fetch('/v1/admin/llm-key', {credentials:'same-origin', cache:'no-store'});
+    if (!response.ok) return;
+    setLLMKeyStatus(await response.json());
+  } catch {}
+}
+function setLLMKeyStatus(data) {
+  $('llm-key-masked').textContent = data.configured ? data.masked : 'не задан';
+  $('llm-key-source').textContent = data.source === 'file' ? '(задан в админке)' : data.source === 'env' ? '(из окружения)' : '';
+  $('llm-model').textContent = data.model || '—';
+}
 async function refresh() {
   const version = ++generation;
   $('status').textContent = 'Загрузка…'; $('detail').hidden = true; selected = '';
@@ -72,6 +84,7 @@ async function refresh() {
     const p = data.price;
     $('prices').textContent = `Версия: ${p.version}. За 1 млн токенов: вход $${p.inMiss}, кэш $${p.inHit}, выход $${p.out}. STT: $${p.sttPerMin}/мин.`;
     $('login').hidden = true; $('dashboard').hidden = false; $('logout').hidden = false;
+    loadLLMKey();
     $('status').textContent = `Обновлено: ${new Date().toLocaleTimeString('ru-RU')}. Зарегистрированных клиентов: ${accounts.filter(a => a.registered).length}. С вызовами за период: ${accounts.filter(a => a.totals.calls > 0).length}.`;
   } catch (error) {
     if (version === generation) {
@@ -104,6 +117,27 @@ $('login-form').addEventListener('submit', async event => {
   } catch (error) { $('status').textContent = error.message; }
 });
 $('filters').addEventListener('submit', event => { event.preventDefault(); refresh(); });
+$('llm-key-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const input = $('llm-key'), button = $('llm-key-save'), status = $('llm-key-status');
+  const key = input.value.trim();
+  if (!key) { status.textContent = 'Введите ключ.'; return; }
+  button.disabled = true;
+  status.textContent = 'Проверяю ключ у провайдера…';
+  try {
+    const response = await fetch('/v1/admin/llm-key', {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({key})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Не удалось сохранить ключ');
+    input.value = '';
+    setLLMKeyStatus(data);
+    status.textContent = 'Ключ обновлён и применён без перезапуска.';
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+});
 $('search').addEventListener('input', renderAccounts);
 $('logout').addEventListener('click', async () => {
   try {
@@ -113,6 +147,7 @@ $('logout').addEventListener('click', async () => {
   generation++; accounts = []; selected = ''; $('search').value = '';
   for (const id of ['accounts','summary','detail-summary','days','ops','sessions']) $(id).replaceChildren();
   $('prices').textContent = ''; $('detail-title').textContent = ''; $('detail').hidden = true;
+  $('llm-key-masked').textContent = 'не задан'; $('llm-key-source').textContent = ''; $('llm-key').value = ''; $('llm-key-status').textContent = '';
   $('dashboard').hidden = true; $('logout').hidden = true; $('login').hidden = false; $('status').textContent = ''; $('token').focus();
 });
 const today = new Date(); $('to').value = today.toISOString().slice(0,10);

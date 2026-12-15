@@ -20,43 +20,46 @@ import (
 const maxUploadBytes = 256 << 20
 
 type Config struct {
-	Port              string
-	DataDir           string
-	APIKey            string
-	BaseURL           string
-	Model             string
-	TranscribeBaseURL string
-	TranscribeAPIKey  string
-	TranscribeModel   string
-	TranscribeLang    string
-	AppToken          string
-	AdminToken        string
-	TLSDomains        []string
-	ACMEEmail         string
-	HTTPSPort         string
-	HTTPPort          string
-	CertDir           string
-	RateLimitPerMin   int
-	MaxUploadMB       int
-	MaxUploadFiles    int
-	PriceInMiss       float64
-	PriceInHit        float64
-	PriceOut          float64
-	PriceSTTPerMin    float64
-	PriceVersion      string
+	Port                string
+	DataDir             string
+	APIKey              string
+	BaseURL             string
+	Model               string
+	DeepSeekKeyFile     string
+	TranscribeBaseURL   string
+	TranscribeAPIKey    string
+	TranscribeModel     string
+	TranscribeLang      string
+	AppToken            string
+	AdminToken          string
+	AdminCookieInsecure bool
+	TLSDomains          []string
+	ACMEEmail           string
+	HTTPSPort           string
+	HTTPPort            string
+	CertDir             string
+	RateLimitPerMin     int
+	MaxUploadMB         int
+	MaxUploadFiles      int
+	PriceInMiss         float64
+	PriceInHit          float64
+	PriceOut            float64
+	PriceSTTPerMin      float64
+	PriceVersion        string
 }
 
 type Server struct {
-	cfg         Config
-	store       *Store
-	accounts    *AccountStore
-	usage       *UsageStore
-	ds          *DeepSeek
-	transcriber *Transcriber
-	httpClient  *http.Client
-	vinCache    *vinCache
-	limiter     *rateLimiter
-	locks       sync.Map
+	cfg          Config
+	store        *Store
+	accounts     *AccountStore
+	usage        *UsageStore
+	ds           *DeepSeek
+	transcriber  *Transcriber
+	httpClient   *http.Client
+	vinCache     *vinCache
+	limiter      *rateLimiter
+	locks        sync.Map
+	keyValidator keyValidator
 }
 
 func (s *Server) sessionLock(id string) *sync.Mutex {
@@ -89,7 +92,7 @@ func main() {
 			STTPerMin: cfg.PriceSTTPerMin,
 			Version:   cfg.PriceVersion,
 		}),
-		ds:         NewDeepSeek(cfg.BaseURL, cfg.APIKey, cfg.Model),
+		ds:         NewDeepSeek(cfg.BaseURL, cfg.APIKey, cfg.Model, cfg.DeepSeekKeyFile),
 		httpClient: &http.Client{Timeout: 25 * time.Second},
 		vinCache:   newVINCache(),
 		limiter:    newRateLimiter(cfg.RateLimitPerMin),
@@ -153,31 +156,34 @@ func main() {
 }
 
 func loadConfig() Config {
+	dataDir := envDefault("DATA_DIR", "./data")
 	return Config{
-		Port:              envDefault("PORT", "8080"),
-		DataDir:           envDefault("DATA_DIR", "./data"),
-		APIKey:            strings.TrimSpace(os.Getenv("DEEPSEEK_API_KEY")),
-		BaseURL:           envDefault("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
-		Model:             envDefault("DEEPSEEK_MODEL", "deepseek-chat"),
-		TranscribeBaseURL: strings.TrimRight(strings.TrimSpace(os.Getenv("TRANSCRIBE_BASE_URL")), "/"),
-		TranscribeAPIKey:  strings.TrimSpace(os.Getenv("TRANSCRIBE_API_KEY")),
-		TranscribeModel:   strings.TrimSpace(os.Getenv("TRANSCRIBE_MODEL")),
-		TranscribeLang:    envDefault("TRANSCRIBE_LANGUAGE", "ru"),
-		AppToken:          strings.TrimSpace(os.Getenv("APP_TOKEN")),
-		AdminToken:        strings.TrimSpace(os.Getenv("ADMIN_TOKEN")),
-		TLSDomains:        splitDomains(os.Getenv("TLS_DOMAIN")),
-		ACMEEmail:         strings.TrimSpace(os.Getenv("ACME_EMAIL")),
-		HTTPSPort:         envDefault("HTTPS_PORT", "443"),
-		HTTPPort:          envDefault("HTTP_PORT", "80"),
-		CertDir:           envDefault("CERT_DIR", "./certs"),
-		RateLimitPerMin:   envInt("RATE_LIMIT_PER_MIN", 120),
-		MaxUploadMB:       envInt("MAX_UPLOAD_MB", 256),
-		MaxUploadFiles:    envInt("MAX_UPLOAD_FILES", 10),
-		PriceInMiss:       envFloat("DEEPSEEK_PRICE_INPUT_MISS", 0.28),
-		PriceInHit:        envFloat("DEEPSEEK_PRICE_INPUT_HIT", 0.028),
-		PriceOut:          envFloat("DEEPSEEK_PRICE_OUTPUT", 0.42),
-		PriceSTTPerMin:    envFloat("TRANSCRIBE_PRICE_PER_MIN", 0),
-		PriceVersion:      envDefault("PRICE_VERSION", "v1"),
+		Port:                envDefault("PORT", "8080"),
+		DataDir:             dataDir,
+		APIKey:              strings.TrimSpace(os.Getenv("DEEPSEEK_API_KEY")),
+		BaseURL:             envDefault("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+		Model:               envDefault("DEEPSEEK_MODEL", "deepseek-chat"),
+		DeepSeekKeyFile:     envDefault("DEEPSEEK_KEY_FILE", filepath.Join(dataDir, "deepseek_key")),
+		TranscribeBaseURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("TRANSCRIBE_BASE_URL")), "/"),
+		TranscribeAPIKey:    strings.TrimSpace(os.Getenv("TRANSCRIBE_API_KEY")),
+		TranscribeModel:     strings.TrimSpace(os.Getenv("TRANSCRIBE_MODEL")),
+		TranscribeLang:      envDefault("TRANSCRIBE_LANGUAGE", "ru"),
+		AppToken:            strings.TrimSpace(os.Getenv("APP_TOKEN")),
+		AdminToken:          strings.TrimSpace(os.Getenv("ADMIN_TOKEN")),
+		AdminCookieInsecure: envBool("ADMIN_COOKIE_INSECURE", false),
+		TLSDomains:          splitDomains(os.Getenv("TLS_DOMAIN")),
+		ACMEEmail:           strings.TrimSpace(os.Getenv("ACME_EMAIL")),
+		HTTPSPort:           envDefault("HTTPS_PORT", "443"),
+		HTTPPort:            envDefault("HTTP_PORT", "80"),
+		CertDir:             envDefault("CERT_DIR", "./certs"),
+		RateLimitPerMin:     envInt("RATE_LIMIT_PER_MIN", 120),
+		MaxUploadMB:         envInt("MAX_UPLOAD_MB", 256),
+		MaxUploadFiles:      envInt("MAX_UPLOAD_FILES", 10),
+		PriceInMiss:         envFloat("DEEPSEEK_PRICE_INPUT_MISS", 0.28),
+		PriceInHit:          envFloat("DEEPSEEK_PRICE_INPUT_HIT", 0.028),
+		PriceOut:            envFloat("DEEPSEEK_PRICE_OUTPUT", 0.42),
+		PriceSTTPerMin:      envFloat("TRANSCRIBE_PRICE_PER_MIN", 0),
+		PriceVersion:        envDefault("PRICE_VERSION", "v1"),
 	}
 }
 
@@ -206,6 +212,16 @@ func envFloat(key string, fallback float64) float64 {
 		if n, err := strconv.ParseFloat(v, 64); err == nil {
 			return n
 		}
+	}
+	return fallback
+}
+
+func envBool(key string, fallback bool) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
 	}
 	return fallback
 }

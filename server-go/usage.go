@@ -411,7 +411,7 @@ func (s *Server) handleAccountUsage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleAdminUsage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if !adminAllowed(r, s.cfg.AdminToken) && !s.adminSessionAllowed(r) {
+	if !s.adminAuthorized(r) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Нужен заголовок X-Admin-Token"})
 		return
 	}

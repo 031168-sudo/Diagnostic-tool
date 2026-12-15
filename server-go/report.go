@@ -128,17 +128,17 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 
 func baseLiveReportDoc(car carInfo, req liveReportRequest) *ConclusionDoc {
 	doc := &ConclusionDoc{
-		Title:       "ОТЧЁТ ПО ДИАГНОСТИКЕ",
-		Subtitle:    "Текущие параметры OBD-II и коды неисправностей",
-		DateTime:    time.Now().Format("02.01.2006 15:04"),
-		Duration:    "мгновенный срез",
-		Complaint:   "Отчёт по текущему срезу параметров OBD-II",
-		CarRows:     reportCarRows(car),
-		DataIntro:   "Отчёт сформирован по параметрам, считанным в момент запроса. Запись и анализ во времени не выполнялись.",
-		FileRows:    []DocRow{},
-		DataRanges:  "Параметры считаны в момент запроса (мгновенный срез).",
-		Errors:      mergeReportErrors(nil, req.Codes),
-		Disclaimer:  legalDisclaimer,
+		Title:      "ОТЧЁТ ПО ДИАГНОСТИКЕ",
+		Subtitle:   "Текущие параметры OBD-II и коды неисправностей",
+		DateTime:   time.Now().Format("02.01.2006 15:04"),
+		Duration:   "мгновенный срез",
+		Complaint:  "Отчёт по текущему срезу параметров OBD-II",
+		CarRows:    reportCarRows(car),
+		DataIntro:  "Отчёт сформирован по параметрам, считанным в момент запроса. Запись и анализ во времени не выполнялись.",
+		FileRows:   []DocRow{},
+		DataRanges: "Параметры считаны в момент запроса (мгновенный срез).",
+		Errors:     mergeReportErrors(nil, req.Codes),
+		Disclaimer: legalDisclaimer,
 	}
 	if len(req.Codes) > 0 {
 		doc.ErrorsNote = "Обнаружены сохранённые коды неисправностей."

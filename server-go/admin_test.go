@@ -84,7 +84,7 @@ func TestAdminSession(t *testing.T) {
 	s.cfg.AdminToken = "secret"
 	for _, value := range []string{c.Value + "tampered", "invalid", "1." + s.adminSignature("1")} {
 		r = httptest.NewRequest("GET", "/", nil)
-		r.AddCookie(&http.Cookie{Name: adminCookie, Value: value})
+		r.AddCookie(&http.Cookie{Name: s.adminCookieName(), Value: value})
 		if s.adminSessionAllowed(r) {
 			t.Fatal("invalid cookie accepted")
 		}
@@ -96,6 +96,27 @@ func TestAdminSession(t *testing.T) {
 	s.handleAdminLogout(w, httptest.NewRequest("POST", "/", nil))
 	if w.Result().Cookies()[0].MaxAge != -1 {
 		t.Fatal("logout must delete cookie")
+	}
+}
+
+func TestAdminInsecureCookie(t *testing.T) {
+	s := &Server{cfg: Config{AdminToken: "secret", AdminCookieInsecure: true}}
+	r := httptest.NewRequest("POST", "http://192.168.1.22:44097/v1/admin/login", nil)
+	r.Header.Set("X-Admin-Token", "secret")
+	w := httptest.NewRecorder()
+	s.handleAdminLogin(w, r)
+	cookies := w.Result().Cookies()
+	if len(cookies) != 1 {
+		t.Fatal("no cookie")
+	}
+	c := cookies[0]
+	if c.Name != adminCookieTest || c.Secure || !c.HttpOnly {
+		t.Fatalf("unexpected test cookie: %+v", c)
+	}
+	r = httptest.NewRequest("GET", "/", nil)
+	r.AddCookie(c)
+	if !s.adminSessionAllowed(r) {
+		t.Fatal("test session rejected")
 	}
 }
 
