@@ -25,6 +25,17 @@
     <section class="panel"><h2>Все клиенты</h2><p>Все зарегистрированные аккаунты, включая клиентов без расходов. Расходы и вызовы — за выбранный период. Имена и контакты при регистрации не собираются.</p><label>Поиск по ID<input id="search" type="search" placeholder="ID аккаунта"></label><div id="accounts" class="scroll"></div></section>
     <section id="detail" class="panel" hidden><h2 id="detail-title"></h2><div id="detail-summary" class="cards"></div><h3>По дням</h3><div id="days" class="scroll"></div><h3>По операциям</h3><div id="ops" class="scroll"></div><h3>По сессиям</h3><div id="sessions" class="scroll"></div></section>
     <section class="panel">
+      <h2>Начислить вручную</h2>
+      <p>Ручное/тестовое начисление: пакет диагностик (кредиты) и/или подписка. Подписка продлевается от текущего срока, если она активна, иначе начинается сейчас.</p>
+      <form id="grant-form">
+        <label>ID аккаунта<input id="grant-account" type="text" autocomplete="off" required placeholder="ID из таблицы"></label>
+        <label>Диагностик (кредиты)<input id="grant-credits" type="number" min="0" step="1" value="0"></label>
+        <label>Подписка, дней<input id="grant-days" type="number" min="0" step="1" value="0"></label>
+        <button type="submit">Начислить</button>
+      </form>
+      <p id="grant-status" role="status"></p>
+    </section>
+    <section class="panel">
       <h2>Ключ DeepSeek</h2>
       <p>Текущий ключ: <code id="llm-key-masked">не задан</code> <span id="llm-key-source"></span></p>
       <form id="llm-key-form">

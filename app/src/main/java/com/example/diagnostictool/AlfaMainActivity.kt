@@ -293,6 +293,10 @@ class AlfaMainActivity : ComponentActivity() {
     private var accountTransferCode by mutableStateOf<String?>(null)
     private var accountMessage by mutableStateOf<String?>(null)
     private var accountBusy by mutableStateOf(false)
+    private var billingProducts by mutableStateOf<List<StoreProduct>>(emptyList())
+    private var billingMessage by mutableStateOf<String?>(null)
+    private var billingBusy by mutableStateOf(false)
+    private var billingLoading by mutableStateOf(false)
     private var backupMessage by mutableStateOf<String?>(null)
     private var restoreConfirm by mutableStateOf(false)
     private var lastBackupName by mutableStateOf<String?>(null)
@@ -309,6 +313,7 @@ class AlfaMainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) RuStoreBilling.proceedIntent(intent)
         enableEdgeToEdge()
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         ensureNotificationChannel()
@@ -335,7 +340,7 @@ class AlfaMainActivity : ComponentActivity() {
                         onHistory = { showHistory() },
                         onHelp = { helpOpen = true },
                         onServiceBook = { serviceBookOpen = true },
-                        onAccount = { accountDialog = true; refreshAccount() },
+                        onAccount = { accountDialog = true; refreshAccount(); loadBillingProducts() },
                         savedLabel = savedAdapter,
                         obdBusy = obdBusy,
                         obdBusyText = obdBusyText,
@@ -532,6 +537,11 @@ class AlfaMainActivity : ComponentActivity() {
                     lastRestoreTime = lastRestoreTime,
                     backupLocation = backupLocationLabel(),
                     themeMode = themeMode,
+                    billingProducts = billingProducts,
+                    billingBusy = billingBusy,
+                    billingLoading = billingLoading,
+                    billingMessage = billingMessage,
+                    onBuy = { buyProduct(it) },
                     onThemeChange = { applyThemeMode(it) },
                     onCreateCode = { createTransferCode() },
                     onRedeem = { redeemTransferCode(it) },
@@ -790,6 +800,66 @@ class AlfaMainActivity : ComponentActivity() {
                     }
                     Toast.makeText(this, text, Toast.LENGTH_LONG).show()
                 }.onFailure { e -> Toast.makeText(this, "Не удалось определить: ${e.message}", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        RuStoreBilling.proceedIntent(intent)
+    }
+
+    private fun loadBillingProducts() {
+        billingLoading = true
+        billingMessage = null
+        RuStoreBilling.loadProducts { result ->
+            runOnUiThread {
+                billingLoading = false
+                result.onSuccess { products ->
+                    billingProducts = products
+                }.onFailure { e ->
+                    billingProducts = emptyList()
+                    billingMessage = "Каталог RuStore недоступен: ${e.message ?: e.javaClass.simpleName}"
+                }
+            }
+        }
+    }
+
+    private fun buyProduct(productId: String) {
+        val accountId = accountStore.accountId
+        if (accountId.isNullOrBlank()) {
+            billingMessage = "Аккаунт ещё не создан, подождите немного"
+            return
+        }
+        if (billingBusy) return
+        billingBusy = true
+        billingMessage = null
+        RuStoreBilling.checkAvailability { avail ->
+            runOnUiThread {
+                avail.onSuccess { available ->
+                    if (!available) {
+                        billingBusy = false
+                        billingMessage = "Оплата в RuStore сейчас недоступна"
+                        return@runOnUiThread
+                    }
+                    RuStoreBilling.buy(productId, accountId) { result ->
+                        runOnUiThread {
+                            billingBusy = false
+                            result.onSuccess {
+                                billingMessage = "Оплата прошла. Начисление появится в течение нескольких секунд."
+                                autoBackupHandler.postDelayed({
+                                    if (!isFinishing) refreshAccount()
+                                }, 3000)
+                            }.onFailure { e ->
+                                billingMessage = RuStoreBilling.describeError(e)
+                            }
+                        }
+                    }
+                }.onFailure { e ->
+                    billingBusy = false
+                    billingMessage = "RuStore: ${e.message ?: e.javaClass.simpleName}"
+                }
             }
         }
     }
@@ -1086,13 +1156,21 @@ class AlfaMainActivity : ComponentActivity() {
         try {
             val root = JSONObject(text)
             require(root.optString("app") == "AlfaDiag") { "это не файл резервной копии AlfaDiag" }
+            fun arrayOf(key: String): JSONArray {
+                root.optJSONArray(key)?.let { return it }
+                val raw = root.optString(key, "").trim()
+                if (raw.startsWith("[")) {
+                    runCatching { JSONArray(raw) }.getOrNull()?.let { return it }
+                }
+                return JSONArray()
+            }
             getSharedPreferences("cars", MODE_PRIVATE).edit()
-                .putString("items", (root.optJSONArray("cars") ?: JSONArray()).toString())
+                .putString("items", arrayOf("cars").toString())
                 .putString("selected_id", root.optString("selectedCarId"))
                 .apply()
-            recordStore.replaceRaw((root.optJSONArray("records") ?: JSONArray()).toString())
+            recordStore.replaceRaw(arrayOf("records").toString())
             getSharedPreferences("service_book", MODE_PRIVATE).edit()
-                .putString("items", (root.optJSONArray("service") ?: JSONArray()).toString())
+                .putString("items", arrayOf("service").toString())
                 .apply()
             root.optJSONObject("settings")?.let { st ->
                 val editor = getSharedPreferences("settings", MODE_PRIVATE).edit()
@@ -1107,20 +1185,27 @@ class AlfaMainActivity : ComponentActivity() {
             }
             sessionUris.forEach { (session, u) -> recordStore.setFileUris(session, u, pdfUris[session]) }
             pdfUris.forEach { (session, u) -> if (!sessionUris.containsKey(session)) recordStore.setFileUris(session, null, u) }
-            if (carStore.selected() == null) carStore.all().firstOrNull()?.let { carStore.select(it.id) }
-            currentCar = carStore.selected()
-            if (carStore.all().isNotEmpty()) {
-                firstCarDialog = false
-                carsDialog = false
-            }
+            val restoredCars = carStore.all()
+            if (carStore.selected() == null) restoredCars.firstOrNull()?.let { carStore.select(it.id) }
+            currentCar = carStore.selected() ?: restoredCars.firstOrNull()
+            // A successful restore must always leave the first-run onboarding.
+            showWelcome = false
+            settingsPrefs.edit().putBoolean("welcome_shown", true).apply()
+            firstCarDialog = false
+            carsDialog = false
             historyVersion++
             serviceVersion++
             getSharedPreferences("backup", MODE_PRIVATE).edit()
                 .putLong("last_restore", System.currentTimeMillis())
                 .apply()
             loadBackupInfo()
-            backupMessage = "Данные и файлы восстановлены"
-            Toast.makeText(this, "Данные и файлы восстановлены", Toast.LENGTH_LONG).show()
+            if (restoredCars.isEmpty()) {
+                backupMessage = "Копия восстановлена, но в ней нет автомобилей"
+                Toast.makeText(this, backupMessage, Toast.LENGTH_LONG).show()
+            } else {
+                backupMessage = "Данные и файлы восстановлены"
+                Toast.makeText(this, "Данные и файлы восстановлены", Toast.LENGTH_LONG).show()
+            }
         } catch (e: Exception) {
             backupMessage = "Ошибка восстановления: ${e.message}"
             Toast.makeText(this, "Ошибка восстановления: ${e.message}", Toast.LENGTH_LONG).show()
@@ -1958,6 +2043,11 @@ private fun AccountDialog(
     lastRestoreTime: Long,
     backupLocation: String,
     themeMode: String,
+    billingProducts: List<StoreProduct>,
+    billingBusy: Boolean,
+    billingLoading: Boolean,
+    billingMessage: String?,
+    onBuy: (String) -> Unit,
     onThemeChange: (String) -> Unit,
     onCreateCode: () -> Unit,
     onRedeem: (String) -> Unit,
@@ -1981,6 +2071,48 @@ private fun AccountDialog(
                     Text(subscriptionLabel(subscriptionUntil))
                 }
                 Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                Text("Тарифы и покупки", fontWeight = FontWeight.Bold)
+                Text(
+                    "Оплата проходит в RuStore. Покупка начисляется на этот аккаунт и сохраняется при переносе на другой телефон.",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (billingLoading) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Загружаю каталог RuStore…", fontSize = 13.sp)
+                    }
+                } else if (billingProducts.isEmpty()) {
+                    Text(
+                        "Каталог RuStore недоступен",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                } else {
+                    billingProducts.forEach { product ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(product.title.ifBlank { product.productId }, fontWeight = FontWeight.Bold)
+                        if (product.description.isNotBlank()) {
+                            Text(product.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Button(
+                            onClick = { onBuy(product.productId) },
+                            enabled = !billingBusy && !accountId.isNullOrBlank(),
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                        ) { Text(if (billingBusy) "Подождите…" else "Купить за ${product.priceLabel}") }
+                    }
+                }
+                billingMessage?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                Spacer(Modifier.height(12.dp))
                 Text("Тема", fontWeight = FontWeight.Bold)
                 Row(
                     Modifier.fillMaxWidth().padding(top = 6.dp),

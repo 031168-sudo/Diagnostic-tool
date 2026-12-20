@@ -16,12 +16,20 @@
     </queries>
     <application android:theme="@style/Theme.DiagnosticTool" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true">
         <activity android:name=".DiagnosticChatActivity" android:screenOrientation="portrait" android:exported="false" />
-        <activity android:name=".AlfaMainActivity" android:screenOrientation="unspecified" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" android:exported="true">
+        <activity android:name=".AlfaMainActivity" android:launchMode="singleTop" android:screenOrientation="unspecified" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="alfadiag" />
+            </intent-filter>
         </activity>
+        <meta-data android:name="console_app_id_value" android:value="${rustoreAppId}" />
+        <meta-data android:name="sdk_pay_scheme_value" android:value="alfadiag" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

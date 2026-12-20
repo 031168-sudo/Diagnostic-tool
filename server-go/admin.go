@@ -28,6 +28,7 @@ func (s *Server) registerAdmin(mux *http.ServeMux) {
 	mux.Handle("GET /v1/admin/usage", s.withRateLimit(http.HandlerFunc(s.handleAdminUsage)))
 	mux.Handle("GET /v1/admin/llm-key", s.withRateLimit(http.HandlerFunc(s.handleAdminLLMKeyGet)))
 	mux.Handle("POST /v1/admin/llm-key", s.withRateLimit(http.HandlerFunc(s.handleAdminLLMKeySet)))
+	mux.Handle("POST /v1/admin/grant", s.withRateLimit(http.HandlerFunc(s.handleAdminGrant)))
 	for route, file := range map[string]string{
 		"GET /admin":           "admin/index.html",
 		"GET /admin/admin.js":  "admin/admin.js",
@@ -133,6 +134,61 @@ func (s *Server) writeLLMKeyStatus(w http.ResponseWriter) {
 		Masked:     masked,
 		Source:     source,
 		Model:      s.ds.model,
+	})
+}
+
+type grantResult struct {
+	AccountID         string `json:"accountId"`
+	Credits           int    `json:"credits"`
+	FreeUsed          int    `json:"freeUsed"`
+	FreeLimit         int    `json:"freeLimit"`
+	SubscriptionUntil string `json:"subscriptionUntil"`
+}
+
+func (s *Server) handleAdminGrant(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !s.adminAuthorized(r) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Нужен вход в админку"})
+		return
+	}
+	if s.accounts == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Аккаунты не настроены на сервере"})
+		return
+	}
+	var body struct {
+		AccountID        string `json:"accountId"`
+		Credits          int    `json:"credits"`
+		SubscriptionDays int    `json:"subscriptionDays"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Некорректный JSON"})
+		return
+	}
+	accountID := strings.TrimSpace(body.AccountID)
+	if accountID == "" || (body.Credits <= 0 && body.SubscriptionDays <= 0) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Укажите accountId и credits или subscriptionDays"})
+		return
+	}
+	if body.Credits < 0 || body.SubscriptionDays < 0 || body.Credits > 1_000_000 || body.SubscriptionDays > 3650 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Недопустимые значения credits/subscriptionDays"})
+		return
+	}
+	a, _, err := s.accounts.Grant(accountID, body.Credits, body.SubscriptionDays)
+	if errors.Is(err, errAccountNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	log.Printf("admin: начислено account=%s credits=+%d subDays=+%d", accountID, body.Credits, body.SubscriptionDays)
+	writeJSON(w, http.StatusOK, grantResult{
+		AccountID:         a.ID,
+		Credits:           a.Credits,
+		FreeUsed:          a.FreeUsed,
+		FreeLimit:         s.accounts.freeLimit,
+		SubscriptionUntil: a.SubscriptionUntil,
 	})
 }
 

@@ -18,12 +18,18 @@ android {
         applicationId = "ru.alfanomy.diagnostictool"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
         val diagnosticApiUrl = (project.findProperty("diagnosticApiUrl") as String?)?.trim() ?: ""
         buildConfigField("String", "DIAGNOSTIC_API_URL", "\"${diagnosticApiUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         val diagnosticApiToken = (project.findProperty("diagnosticApiToken") as String?)?.trim() ?: ""
         buildConfigField("String", "DIAGNOSTIC_API_TOKEN", "\"${diagnosticApiToken.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        val rustoreAppId = (project.findProperty("rustoreAppId") as String?)?.trim() ?: ""
+        manifestPlaceholders["rustoreAppId"] = rustoreAppId
+        val rustorePackProduct = (project.findProperty("rustorePackProduct") as String?)?.trim() ?: "pack10"
+        val rustoreProProduct = (project.findProperty("rustoreProProduct") as String?)?.trim() ?: "pro_month"
+        buildConfigField("String", "RUSTORE_PACK_PRODUCT", "\"${rustorePackProduct.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "RUSTORE_PRO_PRODUCT", "\"${rustoreProProduct.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildFeatures { buildConfig = true; compose = true }
     }
     signingConfigs {
@@ -59,5 +65,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation(platform("ru.rustore.sdk:bom:2026.12.01"))
+    implementation("ru.rustore.sdk:pay")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

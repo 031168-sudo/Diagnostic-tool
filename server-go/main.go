@@ -41,17 +41,26 @@ type Config struct {
 	RateLimitPerMin     int
 	MaxUploadMB         int
 	MaxUploadFiles      int
+	FreeDiagnostics     int
 	PriceInMiss         float64
 	PriceInHit          float64
 	PriceOut            float64
 	PriceSTTPerMin      float64
 	PriceVersion        string
+	RuStoreKey          string
+	RuStoreSandboxKey   string
+	RuStoreAppID        string
+	RuStorePackProduct  string
+	RuStorePackCredits  int
+	RuStoreProProduct   string
+	RuStoreProDays      int
 }
 
 type Server struct {
 	cfg          Config
 	store        *Store
 	accounts     *AccountStore
+	purchases    *PurchaseStore
 	usage        *UsageStore
 	ds           *DeepSeek
 	transcriber  *Transcriber
@@ -82,9 +91,10 @@ func main() {
 	}
 
 	srv := &Server{
-		cfg:      cfg,
-		store:    NewStore(cfg.DataDir),
-		accounts: NewAccountStore(cfg.DataDir),
+		cfg:       cfg,
+		store:     NewStore(cfg.DataDir),
+		accounts:  NewAccountStore(cfg.DataDir, cfg.FreeDiagnostics),
+		purchases: NewPurchaseStore(cfg.DataDir),
 		usage: NewUsageStore(cfg.DataDir, Price{
 			InMiss:    cfg.PriceInMiss,
 			InHit:     cfg.PriceInHit,
@@ -123,6 +133,7 @@ func main() {
 	mux.Handle("POST /v1/account/transfer/create", srv.protect(http.HandlerFunc(srv.handleAccountTransferCreate)))
 	mux.Handle("POST /v1/account/transfer/redeem", srv.protect(http.HandlerFunc(srv.handleAccountTransferRedeem)))
 	mux.Handle("GET /v1/account/usage", srv.protect(http.HandlerFunc(srv.handleAccountUsage)))
+	mux.HandleFunc("POST /v1/rustore/notify", srv.handleRuStoreNotify)
 	srv.registerAdmin(mux)
 	srv.startLimiterCleanup()
 
@@ -179,11 +190,19 @@ func loadConfig() Config {
 		RateLimitPerMin:     envInt("RATE_LIMIT_PER_MIN", 120),
 		MaxUploadMB:         envInt("MAX_UPLOAD_MB", 256),
 		MaxUploadFiles:      envInt("MAX_UPLOAD_FILES", 10),
+		FreeDiagnostics:     envInt("FREE_DIAGNOSTICS", defaultFreeDiagnostics),
 		PriceInMiss:         envFloat("DEEPSEEK_PRICE_INPUT_MISS", 0.28),
 		PriceInHit:          envFloat("DEEPSEEK_PRICE_INPUT_HIT", 0.028),
 		PriceOut:            envFloat("DEEPSEEK_PRICE_OUTPUT", 0.42),
 		PriceSTTPerMin:      envFloat("TRANSCRIBE_PRICE_PER_MIN", 0),
 		PriceVersion:        envDefault("PRICE_VERSION", "v1"),
+		RuStoreKey:          strings.TrimSpace(os.Getenv("RUSTORE_KEY")),
+		RuStoreSandboxKey:   strings.TrimSpace(os.Getenv("RUSTORE_KEY_SANDBOX")),
+		RuStoreAppID:        strings.TrimSpace(os.Getenv("RUSTORE_APP_ID")),
+		RuStorePackProduct:  envDefault("RUSTORE_PACK_PRODUCT", "pack10"),
+		RuStorePackCredits:  envInt("RUSTORE_PACK_CREDITS", 10),
+		RuStoreProProduct:   envDefault("RUSTORE_PRO_PRODUCT", "pro_month"),
+		RuStoreProDays:      envInt("RUSTORE_PRO_DAYS", 30),
 	}
 }
 
@@ -233,6 +252,10 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	if !s.ds.Enabled() {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "DEEPSEEK_API_KEY не настроен на сервере"})
+		return
+	}
+	accountID, ok := s.requireDiagnosticQuota(w, r)
+	if !ok {
 		return
 	}
 
@@ -293,11 +316,6 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	sessionName := strings.TrimSpace(r.FormValue("sessionName"))
 	if sessionName == "" {
 		sessionName = id
-	}
-
-	accountID := anonymousAccount
-	if a, ok := s.accountFromRequest(r); ok {
-		accountID = a.ID
 	}
 
 	st := &SessionState{

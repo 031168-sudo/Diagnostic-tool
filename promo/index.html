@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AlfaDiag — ИИ-диагностика автомобиля по звуку и OBD-II</title>
+  <meta name="description" content="AlfaDiag записывает звук двигателя, данные OBD-II (ELM327), GPS и датчиков телефона, а искусственный интеллект выдаёт понятное заключение с планом проверки и PDF-отчётом.">
+  <meta name="theme-color" content="#0b0c0f">
+  <meta property="og:title" content="AlfaDiag — умная диагностика автомобиля">
+  <meta property="og:description" content="Слушайте машину вместе с ИИ: звук, OBD-II, GPS и датчики в одном заключении.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script>document.documentElement.classList.add("js");</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+
+  <header class="header" id="header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="AlfaDiag — на главную">
+        <img class="brand-icon" src="assets/icon.png" alt="" width="44" height="44">
+        <span class="brand-name">Alfa<span>Diag</span></span>
+      </a>
+
+      <nav class="nav" id="nav" aria-label="Основная навигация">
+        <a href="#features">Возможности</a>
+        <a href="#how">Как работает</a>
+        <a href="#screens">Экраны</a>
+        <a href="#pricing">Тарифы</a>
+        <a href="#faq">Вопросы</a>
+        <a class="btn btn-sm btn-primary nav-cta" href="https://diag.alfanomy.ru/apk/app-debug.apk" download>Скачать APK</a>
+      </nav>
+
+      <a class="btn btn-sm btn-primary header-cta" href="https://diag.alfanomy.ru/apk/app-debug.apk" download>Скачать APK</a>
+
+      <button class="burger" id="burger" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="nav">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero" id="top">
+      <div class="hero-bg" aria-hidden="true">
+        <div class="hero-glow hero-glow-1"></div>
+        <div class="hero-glow hero-glow-2"></div>
+        <div class="hero-grid"></div>
+      </div>
+
+      <div class="container hero-inner">
+        <div class="hero-copy reveal">
+          <div class="eyebrow">
+            <span class="pulse-dot"></span>
+            ИИ-диагностика автомобиля · Android
+          </div>
+          <h1>Услышьте, что <span class="accent">говорит</span> ваш автомобиль</h1>
+          <p class="lead">
+            AlfaDiag одновременно записывает посторонние звуки, данные OBD-II через ELM327,
+            GPS и датчики телефона. Искусственный интеллект сопоставляет всё по единой
+            шкале времени и выдаёт заключение: вероятные причины, что проверить в первую
+            очередь и как подтвердить диагноз.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="https://diag.alfanomy.ru/apk/app-debug.apk" download>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Скачать для Android
+            </a>
+            <a class="btn btn-ghost btn-lg" href="#how">Как это работает</a>
+          </div>
+          <ul class="hero-meta">
+            <li>Android 8.0+</li>
+            <li>2 бесплатные диагностики</li>
+            <li>ELM327: BLE, Bluetooth, Wi-Fi</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual reveal" aria-label="Пример экрана приборной панели AlfaDiag">
+          <div class="phone phone-hero">
+            <div class="phone-notch"></div>
+            <div class="phone-screen dashboard">
+              <div class="dash-top">
+                <span class="dash-title">ПРИБОРНАЯ ПАНЕЛЬ</span>
+                <span class="dash-rec"><i></i> REC</span>
+              </div>
+
+              <div class="gauges">
+                <div class="gauge">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle cx="60" cy="60" r="48" class="gauge-track"/>
+                    <circle cx="60" cy="60" r="48" class="gauge-value speed"/>
+                  </svg>
+                  <div class="gauge-center">
+                    <strong>64</strong>
+                    <span>км/ч</span>
+                  </div>
+                </div>
+                <div class="gauge">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle cx="60" cy="60" r="48" class="gauge-track"/>
+                    <circle cx="60" cy="60" r="48" class="gauge-value rpm"/>
+                  </svg>
+                  <div class="gauge-center">
+                    <strong>1850</strong>
+                    <span>об/мин</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="wave-strip" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+
+              <div class="dash-cards">
+                <div class="dash-card">
+                  <span class="dc-icon" style="--c:#ff6b4a">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0Z" stroke="currentColor" stroke-width="1.8"/></svg>
+                  </span>
+                  <span class="dc-val">92<small>°C</small></span>
+                  <span class="dc-label">ОЖ</span>
+                </div>
+                <div class="dash-card">
+                  <span class="dc-icon" style="--c:#42d392">
+                    <svg viewBox="0 0 24 24" fill="none"><rect x="2" y="7" width="17" height="10" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M22 10v4M6 10v4M9 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                  </span>
+                  <span class="dc-val">13.8<small>В</small></span>
+                  <span class="dc-label">АКБ</span>
+                </div>
+                <div class="dash-card">
+                  <span class="dc-icon" style="--c:#5aa9ff">
+                    <svg viewBox="0 0 24 24" fill="none"><circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M3 18a5 5 0 0 1 10 0M16 7a3 3 0 0 1 0 6M18 18a5 5 0 0 0-3-4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                  </span>
+                  <span class="dc-val">−4<small>°C</small></span>
+                  <span class="dc-label">ЗА БОРТОМ</span>
+                </div>
+              </div>
+
+              <div class="dash-footer">
+                <span>Пробег 12,4 км</span>
+                <span>09:42</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="float-chip chip-obd">
+            <span class="chip-dot"></span> OBD-II подключён
+          </div>
+          <div class="float-chip chip-ai">
+            <span class="chip-spark">✦</span> ИИ анализирует
+          </div>
+        </div>
+      </div>
+
+      <div class="container">
+        <div class="stats reveal">
+          <div class="stat">
+            <strong>4</strong>
+            <span>источника данных синхронно</span>
+          </div>
+          <div class="stat">
+            <strong>до 5 мин</strong>
+            <span>длительность записи</span>
+          </div>
+          <div class="stat">
+            <strong>20+</strong>
+            <span>параметров в профэкране</span>
+          </div>
+          <div class="stat">
+            <strong>PDF</strong>
+            <span>готовое заключение</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">Возможности</span>
+          <h2>Целая диагностическая лаборатория в телефоне</h2>
+          <p>Не просто чтение ошибок. AlfaDiag собирает данные с нескольких источников и помогает разобраться в проблеме от жалобы до плана ремонта.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card reveal">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </div>
+            <h3>Акустика и звук</h3>
+            <p>Микрофон записывает скрип, стук, гул и шорох синхронно с данными автомобиля. ИИ ищет корреляции звука с оборотами, нагрузкой и скоростью.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M8 4h8l2 3v10a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V7l2-3Z" stroke="currentColor" stroke-width="1.8"/><path d="M9 10h6M9 14h6M9 18h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <h3>OBD-II через ELM327</h3>
+            <p>Поддержка адаптеров ELM327 с Bluetooth LE, классическим Bluetooth (SPP) и Wi-Fi. Обороты, скорость, нагрузка, температуры, коды неисправностей DTC.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>
+            </div>
+            <h3>GPS и датчики телефона</h3>
+            <p>Скорость, перемещение, ускорение и повороты добавляют контекст: когда именно возник звук и как машина вела себя в этот момент.</p>
+          </article>
+
+          <article class="feature-card reveal feature-card-accent">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" fill="currentColor"/></svg>
+            </div>
+            <h3>ИИ-диагност с диалогом</h3>
+            <p>Заключение отделяет факты от гипотез. Если данных мало, ИИ задаёт уточняющие вопросы, а после заключения можно продолжить чат по вашей машине.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.8"/><path d="M14 3v5h5M9 13h6M9 17h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <h3>PDF-заключение</h3>
+            <p>Структурированный отчёт: жалоба, что анализировалось, наблюдения, разбор кодов DTC, вероятные причины, приоритет проверки и рекомендации.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 12l4-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M5 17l2-1M19 17l-2-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <h3>Две приборные панели</h3>
+            <p>Крупные круглые приборы: скорость, обороты, температура ОЖ, напряжение АКБ и температура за бортом. Плюс профессиональный экран с расширенными параметрами.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2V4Z" stroke="currentColor" stroke-width="1.8"/><path d="M5 17a2 2 0 0 1 2-2h11M9 8h5M9 11h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <h3>Сервисная книжка</h3>
+            <p>История обслуживания по каждому автомобилю, интервалы ТО и масла, напоминания о замене и экспорт книжки в PDF.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v11m0 0 4-4m-4 4-4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </div>
+            <h3>Резервные копии</h3>
+            <p>Автоматический бэкап машин, диагностик, чатов, сервисной книжки и PDF в ZIP-архив. Данные можно восстановить после переустановки или перенести на новый телефон по коду.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            </div>
+            <h3>Светлая и тёмная тема</h3>
+            <p>Современный интерфейс Material 3 с ручным переключателем темы. Приборная панель имеет собственную палитру для дня и ночи.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW -->
+    <section class="section section-alt" id="how">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">Как это работает</span>
+          <h2>От поездки до понятного заключения — 6 шагов</h2>
+          <p>Понадобится только телефон. OBD-адаптер желателен, но не обязателен: без него диагностика идёт по звуку, GPS и датчикам.</p>
+        </div>
+
+        <ol class="steps">
+          <li class="step reveal">
+            <span class="step-num">01</span>
+            <div>
+              <h3>Добавьте автомобиль</h3>
+              <p>Введите марку, модель, год, двигатель и пробег — или определите данные по VIN.</p>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">02</span>
+            <div>
+              <h3>Подключите ELM327</h3>
+              <p>Если есть OBD-адаптер, соединитесь по BLE, Bluetooth или Wi-Fi. Коды ошибок и параметры двигателя появятся в приложении.</p>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">03</span>
+            <div>
+              <h3>Начните запись</h3>
+              <p>Закрепите телефон в держателе, заведите двигатель и нажмите «Начать запись». Поезжайте — запись идёт до 5 минут.</p>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">04</span>
+            <div>
+              <h3>Опишите проблему</h3>
+              <p>Расскажите, что беспокоит: когда появляется звук, с какой стороны, при какой скорости или манёвре.</p>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">05</span>
+            <div>
+              <h3>Отправьте ИИ</h3>
+              <p>Сервер сопоставит звук, OBD, GPS и датчики. Если нужно, ИИ задаст уточняющий вопрос — ответьте прямо в чате.</p>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">06</span>
+            <div>
+              <h3>Получите заключение</h3>
+              <p>Читайте разбор в приложении, задавайте вопросы и сохраняйте PDF, чтобы показать мастеру.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- SCREENS -->
+    <section class="section" id="screens">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">Экраны</span>
+          <h2>Понятно на дороге, информативно в сервисе</h2>
+          <p>Приборная панель для поездки, профессиональные параметры для разбора и чат с ИИ, который помнит контекст вашего автомобиля.</p>
+        </div>
+
+        <div class="screens">
+          <div class="screen-card reveal">
+            <div class="phone phone-sm">
+              <div class="phone-notch"></div>
+              <div class="phone-screen pro">
+                <div class="pro-head">
+                  <span>Диагностика</span>
+                  <span class="pro-badge">CHECK ENGINE</span>
+                </div>
+                <div class="pro-grid">
+                  <div class="pro-item"><span>STFT B1</span><strong>+2.3%</strong></div>
+                  <div class="pro-item"><span>LTFT B1</span><strong>−1.5%</strong></div>
+                  <div class="pro-item"><span>MAF</span><strong>14.2 г/с</strong></div>
+                  <div class="pro-item"><span>MAP</span><strong>98 кПа</strong></div>
+                  <div class="pro-item"><span>Наддув</span><strong>0.02 бар</strong></div>
+                  <div class="pro-item"><span>Дроссель</span><strong>18%</strong></div>
+                  <div class="pro-item"><span>Угол зажиг.</span><strong>12°</strong></div>
+                  <div class="pro-item"><span>Лямбда B1S1</span><strong>0.82</strong></div>
+                  <div class="pro-item"><span>Катализатор</span><strong>412°C</strong></div>
+                  <div class="pro-item"><span>Масло</span><strong>96°C</strong></div>
+                  <div class="pro-item warn"><span>Коды DTC</span><strong>P0301</strong></div>
+                  <div class="pro-item"><span>Нагрузка</span><strong>32%</strong></div>
+                </div>
+              </div>
+            </div>
+            <h3>Профессиональный экран</h3>
+            <p>Топливные коррекции, MAF/MAP, наддув, угол зажигания, лямбды, температура катализатора и масла, EGR и список кодов CHECK ENGINE.</p>
+          </div>
+
+          <div class="screen-card reveal">
+            <div class="phone phone-sm">
+              <div class="phone-notch"></div>
+              <div class="phone-screen chat">
+                <div class="chat-head">
+                  <img src="assets/icon.png" alt="" width="26" height="26">
+                  <div>
+                    <strong>AlfaDiag</strong>
+                    <span>ИИ-диагност</span>
+                  </div>
+                </div>
+                <div class="bubble bubble-user">При разгоне появляется стук спереди справа, особенно на 60–80 км/ч.</div>
+                <div class="bubble bubble-ai">На записи стук совпадает с ростом оборотов. Проверьте крепление правой опоры двигателя и люфт ШРУСа. Есть код P0301 — он может быть не связан со стуком.</div>
+                <div class="bubble bubble-user">А что проверить в первую очередь?</div>
+                <div class="bubble bubble-ai">1. Опору двигателя. 2. Люфт приводного вала. 3. Катушку и свечу 1-го цилиндра.</div>
+                <div class="chat-input">
+                  <span>Задайте вопрос…</span>
+                  <i>→</i>
+                </div>
+              </div>
+            </div>
+            <h3>Диалог с ИИ</h3>
+            <p>Заключение сохраняется в переписке. Уточняйте детали, задавайте вопросы по своей машине и сохраняйте итог в PDF.</p>
+          </div>
+
+          <div class="screen-card reveal">
+            <div class="phone phone-sm">
+              <div class="phone-notch"></div>
+              <div class="phone-screen service">
+                <div class="service-head">
+                  <strong>Сервисная книжка</strong>
+                  <span>Audi A4 · 2.0 TFSI</span>
+                </div>
+                <div class="service-progress">
+                  <div class="sp-row"><span>Замена масла</span><strong>8 200 / 10 000 км</strong></div>
+                  <div class="sp-bar"><i style="width:82%"></i></div>
+                </div>
+                <div class="service-progress">
+                  <div class="sp-row"><span>ТО</span><strong>2 400 / 15 000 км</strong></div>
+                  <div class="sp-bar"><i style="width:16%"></i></div>
+                </div>
+                <div class="service-list">
+                  <div class="sl-item"><i class="ok"></i><div><strong>Масляный фильтр</strong><span>12.04.2026 · 142 300 км</span></div></div>
+                  <div class="sl-item"><i class="ok"></i><div><strong>Тормозные колодки</strong><span>18.01.2026 · 136 500 км</span></div></div>
+                  <div class="sl-item"><i class="warn"></i><div><strong>Свечи зажигания</strong><span>осталось 320 км</span></div></div>
+                </div>
+                <div class="service-pdf">Сохранить книжку в PDF</div>
+              </div>
+            </div>
+            <h3>Сервисная книжка</h3>
+            <p>Все работы и напоминания по каждому автомобилю — с пробегом, датой и порогом уведомления.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRICING -->
+    <section class="section section-alt" id="pricing">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker">Тарифы</span>
+          <h2>Начните бесплатно</h2>
+          <p>Новому аккаунту доступны две бесплатные диагностики. Дальше — пакет диагностик или подписка Pro. Цены и оплата — через RuStore прямо в приложении.</p>
+        </div>
+
+        <div class="pricing-grid">
+          <article class="price-card reveal">
+            <h3>Старт</h3>
+            <div class="price"><span>0 ₽</span></div>
+            <p class="price-desc">Познакомиться с приложением и проверить автомобиль.</p>
+            <ul>
+              <li>2 бесплатные диагностики</li>
+              <li>Все источники данных: звук, OBD, GPS, датчики</li>
+              <li>Чат с ИИ и PDF-заключение</li>
+              <li>Приборная панель и сервисная книжка</li>
+            </ul>
+            <a class="btn btn-ghost btn-block" href="https://diag.alfanomy.ru/apk/app-debug.apk" download>Скачать APK</a>
+          </article>
+
+          <article class="price-card reveal">
+            <h3>Пакет 10</h3>
+            <div class="price"><span>в RuStore</span></div>
+            <p class="price-desc">Разовая покупка без подписки — 10 диагностик на аккаунт.</p>
+            <ul>
+              <li>10 диагностик с ИИ</li>
+              <li>Без ежемесячных списаний</li>
+              <li>Кредиты сохраняются на аккаунте</li>
+              <li>Перенос на другой телефон по коду</li>
+            </ul>
+            <a class="btn btn-ghost btn-block" href="https://diag.alfanomy.ru/apk/app-debug.apk" download>Скачать APK</a>
+          </article>
+
+          <article class="price-card price-card-pro reveal">
+            <div class="price-ribbon">Безлимит</div>
+            <h3>Pro</h3>
+            <div class="price"><span>подписка</span></div>
+            <p class="price-desc">Для тех, кто регулярно следит за состоянием автомобиля или работает с потоком машин.</p>
+            <ul>
+              <li>Безлимитные диагностики на время подписки</li>
+              <li>Все возможности приложения</li>
+              <li>Актуальные цены — в каталоге RuStore</li>
+              <li>Покупка привязана к аккаунту</li>
+            </ul>
+            <a class="btn btn-primary btn-block" href="https://diag.alfanomy.ru/apk/app-debug.apk" download>Скачать и выбрать тариф</a>
+          </article>
+        </div>
+        <p class="pricing-note reveal">Оплата проходит в RuStore. Точная стоимость пакета и подписки отображается в разделе «Аккаунт → Тарифы и покупки».</p>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="container faq-wrap">
+        <div class="section-head reveal">
+          <span class="section-kicker">Вопросы</span>
+          <h2>Что важно знать</h2>
+        </div>
+
+        <div class="faq-list reveal">
+          <details>
+            <summary>Нужен ли OBD-II адаптер?</summary>
+            <p>Нет. Без адаптера AlfaDiag работает по звуку с микрофона, GPS и датчикам телефона. С адаптером ELM327 диагностика точнее: приложение получает обороты, скорость, нагрузку, температуры и коды неисправностей.</p>
+          </details>
+          <details>
+            <summary>Какие адаптеры поддерживаются?</summary>
+            <p>ELM327 с Bluetooth LE (BLE), классическим Bluetooth (SPP) и Wi-Fi. Для Wi-Fi-адаптера укажите адрес host или host:порт, порт по умолчанию — 35000.</p>
+          </details>
+          <details>
+            <summary>Сколько длится запись?</summary>
+            <p>До 5 минут. Этого достаточно, чтобы записать типичный сценарий: разгон, поворот, проезд по неровностям или движение с постоянной скоростью.</p>
+          </details>
+          <details>
+            <summary>Какие данные отправляются на сервер?</summary>
+            <p>Для анализа на сервер уходят сводки по OBD, аудио-метрики и дорожка громкости, сводки по GPS и датчикам, коды DTC, описание автомобиля и ваша жалоба. Ключ доступа к ИИ хранится только на сервере и не попадает в приложение.</p>
+          </details>
+          <details>
+            <summary>Что произойдёт при замене телефона?</summary>
+            <p>Данные можно перенести резервной копией (ZIP) или привязать покупки и баланс к аккаунту с помощью одноразового кода переноса в разделе «Аккаунт».</p>
+          </details>
+          <details>
+            <summary>На каких устройствах работает приложение?</summary>
+            <p>Android 8.0 (API 26) и новее. Для подключения OBD-адаптера телефон должен поддерживать Bluetooth LE или классический Bluetooth, либо иметь Wi-Fi.</p>
+          </details>
+          <details>
+            <summary>Можно ли показать заключение мастеру?</summary>
+            <p>Да. Сохраните PDF-заключение: в нём есть жалоба, анализ данных, разбор кодов DTC, наиболее вероятные причины, приоритет проверки и рекомендации. Файл сохраняется в папку Download/Alfa Diagnostic/conclusions.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta">
+      <div class="container cta-inner reveal">
+        <div>
+          <h2>Перестаньте гадать — послушайте машину</h2>
+          <p>Скачайте AlfaDiag и сделайте первую диагностику бесплатно.</p>
+        </div>
+        <a class="btn btn-primary btn-lg" href="https://diag.alfanomy.ru/apk/app-debug.apk" download>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Скачать APK
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <img class="brand-icon" src="assets/icon.png" alt="" width="36" height="36">
+        <span class="brand-name">Alfa<span>Diag</span></span>
+      </div>
+      <p class="footer-note">ИИ-диагностика автомобиля по звуку, OBD-II, GPS и датчикам телефона.</p>
+      <p class="footer-copy">© 2026 AlfaDiag · Android 8.0+</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

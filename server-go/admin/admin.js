@@ -95,6 +95,7 @@ async function refresh() {
 }
 async function showAccount(accountId) {
   selected = accountId; const version = generation;
+  $('grant-account').value = accountId;
   $('detail').hidden = true; $('status').textContent = 'Загружаю детализацию…';
   try {
     const data = await request(accountId);
@@ -137,6 +138,27 @@ $('llm-key-form').addEventListener('submit', async event => {
     status.textContent = 'Ключ обновлён и применён без перезапуска.';
   } catch (error) { status.textContent = error.message; }
   finally { button.disabled = false; }
+});
+$('grant-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const accountId = $('grant-account').value.trim();
+  const credits = Number($('grant-credits').value || 0);
+  const subscriptionDays = Number($('grant-days').value || 0);
+  const status = $('grant-status');
+  if (!accountId) { status.textContent = 'Введите ID аккаунта.'; return; }
+  if (!(credits > 0) && !(subscriptionDays > 0)) { status.textContent = 'Укажите кредиты или дни подписки.'; return; }
+  status.textContent = 'Начисляю…';
+  try {
+    const response = await fetch('/v1/admin/grant', {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({accountId, credits, subscriptionDays})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Не удалось начислить');
+    status.textContent = `Готово: кредитов ${data.credits}, подписка до ${data.subscriptionUntil || '—'}.`;
+    await refresh();
+  } catch (error) { status.textContent = error.message; }
 });
 $('search').addEventListener('input', renderAccounts);
 $('logout').addEventListener('click', async () => {

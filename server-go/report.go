@@ -39,6 +39,10 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "DEEPSEEK_API_KEY не настроен на сервере"})
 		return
 	}
+	accountID, ok := s.requireDiagnosticQuota(w, r)
+	if !ok {
+		return
+	}
 
 	var req liveReportRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
@@ -85,10 +89,6 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 Сформируй отчёт по этим данным.`,
 		reportCarText(car), valuesText, codesText, milText, dtcText)
 
-	accountID := anonymousAccount
-	if a, ok := s.accountFromRequest(r); ok {
-		accountID = a.ID
-	}
 	sessionID := fmt.Sprintf("report-%d", time.Now().UnixNano())
 
 	answer, err := s.chat(r.Context(), accountID, sessionID, "report", []ChatMessage{

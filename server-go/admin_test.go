@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -120,9 +121,93 @@ func TestAdminInsecureCookie(t *testing.T) {
 	}
 }
 
+func TestAdminGrant(t *testing.T) {
+	dir := t.TempDir()
+	s := &Server{cfg: Config{AdminToken: "secret"}, accounts: NewAccountStore(dir, defaultFreeDiagnostics), limiter: newRateLimiter(0)}
+	a, err := s.accounts.Register()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	s.registerAdmin(mux)
+
+	grant := func(body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("POST", "/v1/admin/grant", strings.NewReader(body))
+		r.Header.Set("X-Admin-Token", "secret")
+		mux.ServeHTTP(w, r)
+		return w
+	}
+
+	// Without admin credentials the endpoint must refuse.
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("POST", "/v1/admin/grant", strings.NewReader(`{"accountId":"x","credits":1}`)))
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("unauthorized grant status: got %d, want 403", w.Code)
+	}
+
+	// Bad payloads.
+	if w := grant(`{"accountId":"` + a.ID + `"}`); w.Code != http.StatusBadRequest {
+		t.Fatalf("empty grant: got %d, want 400", w.Code)
+	}
+	if w := grant(fmt.Sprintf(`{"accountId":%q,"credits":-1}`, a.ID)); w.Code != http.StatusBadRequest {
+		t.Fatalf("negative credits: got %d, want 400", w.Code)
+	}
+	if w := grant(`{"accountId":"missing","credits":1}`); w.Code != http.StatusNotFound {
+		t.Fatalf("unknown account: got %d, want 404", w.Code)
+	}
+
+	// Grant credits and 30 days of subscription.
+	w = grant(fmt.Sprintf(`{"accountId":%q,"credits":10,"subscriptionDays":30}`, a.ID))
+	if w.Code != http.StatusOK {
+		t.Fatalf("grant status: got %d body=%s", w.Code, w.Body.String())
+	}
+	var res grantResult
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Credits != 10 || res.SubscriptionUntil == "" || res.FreeLimit != defaultFreeDiagnostics {
+		t.Fatalf("unexpected grant result: %+v", res)
+	}
+	firstUntil, err := time.Parse(time.RFC3339, res.SubscriptionUntil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstUntil.Before(time.Now().Add(29 * 24 * time.Hour)) {
+		t.Fatalf("subscription too short: %v", firstUntil)
+	}
+
+	// Second grant extends the active subscription instead of restarting it.
+	w = grant(fmt.Sprintf(`{"accountId":%q,"subscriptionDays":10}`, a.ID))
+	if w.Code != http.StatusOK {
+		t.Fatalf("extend status: got %d body=%s", w.Code, w.Body.String())
+	}
+	res = grantResult{}
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	secondUntil, err := time.Parse(time.RFC3339, res.SubscriptionUntil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := secondUntil.Sub(firstUntil); diff < 9*24*time.Hour || diff > 11*24*time.Hour {
+		t.Fatalf("subscription not extended: first=%v second=%v", firstUntil, secondUntil)
+	}
+
+	// The grant must be persisted and visible through the account API.
+	st2 := NewAccountStore(dir, defaultFreeDiagnostics)
+	a2, err := st2.ByToken(a.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a2.Credits != 10 || a2.SubscriptionUntil == "" {
+		t.Fatalf("grant not persisted: %+v", a2)
+	}
+}
+
 func TestAdminListsClientsWithoutUsage(t *testing.T) {
 	dir := t.TempDir()
-	s := &Server{cfg: Config{AdminToken: "secret"}, accounts: NewAccountStore(dir), usage: NewUsageStore(dir, Price{})}
+	s := &Server{cfg: Config{AdminToken: "secret"}, accounts: NewAccountStore(dir, defaultFreeDiagnostics), usage: NewUsageStore(dir, Price{})}
 	defer s.usage.Close()
 	a, err := s.accounts.Register()
 	if err != nil {
