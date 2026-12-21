@@ -125,6 +125,54 @@ func rawJSONValue(raw json.RawMessage) string {
 	return s
 }
 
+// decodeRuStoreData parses the notification "data" field into a generic map.
+// RuStore sometimes changes field types between environments/versions (e.g.
+// numeric ids instead of strings or string booleans), so we extract fields
+// tolerantly instead of binding to strict Go struct types.
+func decodeRuStoreData(data string) (map[string]any, error) {
+	s := strings.TrimSpace(data)
+	for i := 0; i < 2; i++ {
+		if strings.HasPrefix(s, "\"") {
+			var unquoted string
+			if json.Unmarshal([]byte(s), &unquoted) == nil {
+				s = strings.TrimSpace(unquoted)
+				continue
+			}
+		}
+		break
+	}
+	dec := json.NewDecoder(strings.NewReader(s))
+	dec.UseNumber()
+	var m map[string]any
+	if err := dec.Decode(&m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		return nil, errors.New("пустой объект данных")
+	}
+	return m, nil
+}
+
+func jsonFieldString(m map[string]any, key string) string {
+	v, ok := m[key]
+	if !ok || v == nil {
+		return ""
+	}
+	switch t := v.(type) {
+	case string:
+		return strings.TrimSpace(t)
+	case json.Number:
+		return t.String()
+	case bool:
+		if t {
+			return "true"
+		}
+		return "false"
+	default:
+		return strings.TrimSpace(fmt.Sprint(t))
+	}
+}
+
 // parseDeveloperPayload extracts the account id passed by the app when buying.
 // Accepts a plain id, "account:<id>", or a JSON object {"accountId":"..."}.
 func parseDeveloperPayload(payload string) string {
@@ -228,26 +276,28 @@ func (s *Server) handleRuStoreNotify(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleRuStoreInvoice(env ruStoreEnvelope, ev ruStoreEvent, envLabel string) (int, error) {
-	var d ruStoreInvoiceData
-	if err := json.Unmarshal([]byte(ev.Data), &d); err != nil {
+	d, err := decodeRuStoreData(ev.Data)
+	if err != nil {
+		log.Printf("rustore: invoice data parse error: %v; data=%s", err, ev.Data)
 		return http.StatusBadRequest, errors.New("некорректные данные платежа")
 	}
-	purchaseID := strings.TrimSpace(d.PurchaseID)
+	purchaseID := jsonFieldString(d, "purchase_id")
 	if purchaseID == "" {
 		return http.StatusBadRequest, errors.New("нет purchase_id")
 	}
-	status := strings.ToUpper(strings.TrimSpace(d.StatusNew))
-	accountID := parseDeveloperPayload(d.DeveloperPayload)
+	status := strings.ToUpper(jsonFieldString(d, "status_new"))
+	productCode := jsonFieldString(d, "product_code")
+	accountID := parseDeveloperPayload(jsonFieldString(d, "developer_payload"))
 	p := Purchase{
 		Key:            "invoice:" + purchaseID,
 		PurchaseID:     purchaseID,
 		AccountID:      accountID,
-		ProductCode:    d.ProductCode,
+		ProductCode:    productCode,
 		Kind:           "invoice",
 		Status:         status,
-		InvoiceID:      d.InvoiceID,
-		OrderID:        d.OrderID,
-		PurchaseToken:  d.PurchaseToken,
+		InvoiceID:      jsonFieldString(d, "invoice_id"),
+		OrderID:        jsonFieldString(d, "order_id"),
+		PurchaseToken:  jsonFieldString(d, "purchase_token"),
 		NotificationID: env.ID,
 		Environment:    envLabel,
 	}
@@ -259,9 +309,14 @@ func (s *Server) handleRuStoreInvoice(env ruStoreEnvelope, ev ruStoreEvent, envL
 		log.Printf("rustore: invoice %s status=%s (без начисления)", purchaseID, status)
 		return http.StatusOK, nil
 	}
-	credits, _, known := s.ruStoreGrant(d.ProductCode)
-	if !known || credits <= 0 {
-		log.Printf("rustore: invoice %s неизвестный продукт %q", purchaseID, d.ProductCode)
+	credits, subDays, known := s.ruStoreGrant(productCode)
+	if !known {
+		log.Printf("rustore: invoice %s неизвестный продукт %q", purchaseID, productCode)
+		return http.StatusOK, nil
+	}
+	if subDays > 0 && credits == 0 {
+		// Subscription payments are granted from SUBSCRIPTION_EVENT, not here.
+		log.Printf("rustore: invoice %s продукт-подписка %q (начисление по событию подписки)", purchaseID, productCode)
 		return http.StatusOK, nil
 	}
 	if accountID == "" {
@@ -281,23 +336,27 @@ func (s *Server) handleRuStoreInvoice(env ruStoreEnvelope, ev ruStoreEvent, envL
 }
 
 func (s *Server) handleRuStoreSubscription(env ruStoreEnvelope, ev ruStoreEvent, envLabel string) (int, error) {
-	var d ruStoreSubscriptionData
-	if err := json.Unmarshal([]byte(ev.Data), &d); err != nil {
+	d, err := decodeRuStoreData(ev.Data)
+	if err != nil {
+		log.Printf("rustore: subscription data parse error: %v; data=%s", err, ev.Data)
 		return http.StatusBadRequest, errors.New("некорректные данные подписки")
 	}
-	purchaseID := strings.TrimSpace(d.PurchaseID)
+	purchaseID := jsonFieldString(d, "purchase_id")
 	if purchaseID == "" {
 		return http.StatusBadRequest, errors.New("нет purchase_id")
 	}
-	eventType := strings.ToUpper(strings.TrimSpace(d.SubscriptionEventType))
-	idPart := strings.TrimSpace(d.InvoiceID)
+	eventType := strings.ToUpper(jsonFieldString(d, "subscription_event_type"))
+	invoiceID := jsonFieldString(d, "invoice_id")
+	idPart := invoiceID
 	if idPart == "" {
-		idPart = strings.TrimSpace(d.EventTime)
+		idPart = jsonFieldString(d, "event_time")
 	}
 	if idPart == "" {
 		idPart = strings.TrimSpace(env.ID)
 	}
-	accountID := parseDeveloperPayload(d.DeveloperPayload)
+	productCode := jsonFieldString(d, "product_code")
+	status := strings.ToUpper(jsonFieldString(d, "status_new"))
+	accountID := parseDeveloperPayload(jsonFieldString(d, "developer_payload"))
 	if accountID == "" {
 		if prev, ok := s.purchases.FindByAccountPurchase(purchaseID); ok {
 			accountID = prev.AccountID
@@ -307,12 +366,12 @@ func (s *Server) handleRuStoreSubscription(env ruStoreEnvelope, ev ruStoreEvent,
 		Key:            "sub:" + purchaseID + ":" + eventType + ":" + idPart,
 		PurchaseID:     purchaseID,
 		AccountID:      accountID,
-		ProductCode:    d.ProductCode,
+		ProductCode:    productCode,
 		Kind:           "subscription",
-		Status:         strings.ToUpper(strings.TrimSpace(d.StatusNew)),
+		Status:         status,
 		EventType:      eventType,
-		InvoiceID:      d.InvoiceID,
-		OrderID:        d.OrderID,
+		InvoiceID:      invoiceID,
+		OrderID:        jsonFieldString(d, "order_id"),
 		NotificationID: env.ID,
 		Environment:    envLabel,
 	}
@@ -320,16 +379,16 @@ func (s *Server) handleRuStoreSubscription(env ruStoreEnvelope, ev ruStoreEvent,
 		return http.StatusInternalServerError, err
 	}
 	if eventType != "ACTIVATED" && eventType != "RENEWED" {
-		log.Printf("rustore: sub %s event=%s status=%s (без продления)", purchaseID, eventType, p.Status)
+		log.Printf("rustore: sub %s event=%s status=%s (без продления)", purchaseID, eventType, status)
 		return http.StatusOK, nil
 	}
-	if p.Status != "" && p.Status != "ACTIVE" {
-		log.Printf("rustore: sub %s event=%s status=%s (не активна)", purchaseID, eventType, p.Status)
+	if status != "" && status != "ACTIVE" {
+		log.Printf("rustore: sub %s event=%s status=%s (не активна)", purchaseID, eventType, status)
 		return http.StatusOK, nil
 	}
-	_, days, known := s.ruStoreGrant(d.ProductCode)
+	_, days, known := s.ruStoreGrant(productCode)
 	if !known || days <= 0 {
-		log.Printf("rustore: sub %s неизвестный продукт %q", purchaseID, d.ProductCode)
+		log.Printf("rustore: sub %s неизвестный продукт %q", purchaseID, productCode)
 		return http.StatusOK, nil
 	}
 	if accountID == "" {

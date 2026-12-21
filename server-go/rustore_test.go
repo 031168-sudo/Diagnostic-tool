@@ -329,6 +329,51 @@ func TestRuStoreSandboxKey(t *testing.T) {
 	}
 }
 
+func TestRuStoreSubscriptionTolerantData(t *testing.T) {
+	s, key := newRuStoreTestServer(t)
+	a, err := s.accounts.Register()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Numeric ids and string boolean, as RuStore actually sends in some events.
+	data := map[string]any{
+		"product_code":            "pro_month",
+		"event_time":              "2026-12-21T20:09:34.000Z",
+		"subscription_event_type": "ACTIVATED",
+		"status_new":              "ACTIVE",
+		"period_new":              "MAIN",
+		"autorenewing":            "true",
+		"invoice_id":              10000337640,
+		"order_id":                12345,
+		"purchase_id":             "sub-numeric-1",
+		"developer_payload":       a.ID,
+	}
+	body := ruStoreNotifyBody(t, key, "sub-numeric", "SUBSCRIPTION_EVENT_SANDBOX", 12345, data)
+	if w := postRuStoreNotify(s, body); w.Code != http.StatusOK {
+		t.Fatalf("tolerant sub notify: status=%d body=%s", w.Code, w.Body.String())
+	}
+	acc, _ := s.accounts.ByToken(a.Token)
+	if acc.SubscriptionUntil == "" {
+		t.Fatal("subscription not activated from numeric-id event")
+	}
+	rec, ok := s.purchases.Get("sub:sub-numeric-1:ACTIVATED:10000337640")
+	if !ok || !rec.Applied || rec.Environment != "sandbox" {
+		t.Fatalf("bad subscription purchase record: %+v (ok=%v)", rec, ok)
+	}
+}
+
+func TestDecodeRuStoreDataDoubleEncoded(t *testing.T) {
+	inner := `{"purchase_id":"p1","status_new":"CONFIRMED","invoice_id":42}`
+	quoted, _ := json.Marshal(inner)
+	m, err := decodeRuStoreData(string(quoted))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if jsonFieldString(m, "purchase_id") != "p1" || jsonFieldString(m, "invoice_id") != "42" {
+		t.Fatalf("unexpected decoded map: %v", m)
+	}
+}
+
 func TestParseDeveloperPayload(t *testing.T) {
 	cases := map[string]string{
 		"":                      "",
